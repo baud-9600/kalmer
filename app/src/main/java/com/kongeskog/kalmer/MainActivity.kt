@@ -328,7 +328,7 @@ private fun HomeScreen(resumed: Boolean, open: (String) -> Unit) {
 
         val temperature = Weather.temperature
         if (s.weather && temperature != null) line(212) { place -> Row(
-            place.height(64.px).tap { open(WEATHER_APP) },
+            place.height(64.px).tap { open(s.target("weather").ifEmpty { WEATHER_APP }) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText("$temperature°", style = text(32))
