@@ -213,8 +213,9 @@ private fun rememberMinute(resumed: Boolean) = produceState(System.currentTimeMi
 @Composable
 fun Wallpaper(name: String, modifier: Modifier = Modifier, offline: Boolean = false, style: Int = Store.settings.homeStyle) {
     val context = LocalContext.current
-    val sides = listOf(stringResource(R.string.k_left), stringResource(R.string.k_center), stringResource(R.string.k_right))
-    val bitmap = remember(name, offline, style, sides) {
+    // The side is part of the asset name (A_Text_Left.svg), not a label: it stays English.
+    val sides = listOf("Left", "Center", "Right")
+    val bitmap = remember(name, offline, style) {
         if (name.isEmpty()) null else {
             // Each wallpaper is cut once per home style. The older ones (A to F) have a single cut for all three button styles.
             val side = sides[styleSide(style)]
