@@ -13,7 +13,6 @@
     <string name="k_auto_open_keyboard">Tastatur automatisch öffnen</string>
     <string name="k_calls_and_sms">Anrufe und SMS</string>
     <string name="k_cancel">Abbrechen</string>
-    <string name="k_center">Mitte</string>
     <string name="k_clear_all">Alle löschen</string>
     <string name="k_counts_missed_calls_and_sms">Zählt verpasste Anrufe und SMS</string>
     <string name="k_custom">Eigene</string>
@@ -38,7 +37,6 @@
     <string name="k_item">Element %1$d</string>
     <string name="k_kalm">Kalm</string>
     <string name="k_layout">Layout</string>
-    <string name="k_left">Links</string>
     <string name="k_list">Liste</string>
     <string name="k_list_options">Listenoptionen</string>
     <string name="k_long_press">Lang drücken</string>
@@ -76,7 +74,6 @@
     <string name="k_rename">Umbenennen</string>
     <string name="k_rename_app">%1$s umbenennen</string>
     <string name="k_reorder">Neu anordnen</string>
-    <string name="k_right">Rechts</string>
     <string name="k_save">Speichern</string>
     <string name="k_scroll_bar">Bildlaufleiste</string>
     <string name="k_search">Suchen</string>

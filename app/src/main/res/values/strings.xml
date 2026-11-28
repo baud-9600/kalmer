@@ -13,7 +13,6 @@
     <string name="k_auto_open_keyboard">Auto-open keyboard</string>
     <string name="k_calls_and_sms">Calls and SMS</string>
     <string name="k_cancel">Cancel</string>
-    <string name="k_center">Center</string>
     <string name="k_clear_all">Clear all</string>
     <string name="k_counts_missed_calls_and_sms">Counts missed calls and SMS</string>
     <string name="k_custom">Custom</string>
@@ -38,7 +37,6 @@
     <string name="k_item">Item %1$d</string>
     <string name="k_kalm">Kalm</string>
     <string name="k_layout">Layout</string>
-    <string name="k_left">Left</string>
     <string name="k_list">List</string>
     <string name="k_list_options">List Options</string>
     <string name="k_long_press">Long Press</string>
@@ -76,7 +74,6 @@
     <string name="k_rename">Rename</string>
     <string name="k_rename_app">Rename %1$s</string>
     <string name="k_reorder">Reorder</string>
-    <string name="k_right">Right</string>
     <string name="k_save">Save</string>
     <string name="k_scroll_bar">Scroll Bar</string>
     <string name="k_search">Search</string>
