@@ -1,5 +1,9 @@
 package com.kongeskog.kalmer
 
+import androidx.compose.runtime.Composable
+
+import androidx.compose.ui.res.stringResource
+
 import android.Manifest
 import android.app.Application
 import android.app.Notification
@@ -287,21 +291,23 @@ object Apps {
     fun search(query: String): List<AppEntry> = shown().filter { name(it.pkg).contains(query.trim(), ignoreCase = true) }
 
     /** The label for a target on the home screen. Kalm calls its fixed items "Phone", "SMS" and "Apps". */
+    @Composable
     fun homeLabel(target: String): String = when (target) {
-        OPEN_APPS -> "Apps"
+        OPEN_APPS -> stringResource(R.string.k_apps)
         OPEN_INBOX -> "Inbox"
         OPEN_SETTINGS -> "Settings"
-        DIAL -> Store.settings.names[DIAL] ?: "Phone"
+        DIAL -> Store.settings.names[DIAL] ?: stringResource(R.string.k_phone)
         SMS -> Store.settings.names[SMS] ?: "SMS"
         else -> name(target)
     }
 
     /** The label for a target in settings. */
+    @Composable
     fun targetLabel(target: String): String = when (target) {
-        "" -> "None"
-        OPEN_APPS -> "App List"
-        OPEN_INBOX -> "Notification Inbox"
-        OPEN_SETTINGS -> "Home Screen Settings"
+        "" -> stringResource(R.string.k_none)
+        OPEN_APPS -> stringResource(R.string.k_app_list)
+        OPEN_INBOX -> stringResource(R.string.k_notification_inbox)
+        OPEN_SETTINGS -> stringResource(R.string.k_home_screen_settings)
         else -> name(target)
     }
 
