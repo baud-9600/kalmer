@@ -3,7 +3,9 @@ package com.kongeskog.kalmer
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -17,6 +19,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.IBinder
 import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -204,10 +207,13 @@ data class AppEntry(val pkg: String, val systemLabel: String)
 
 /** Installed apps that have a launcher activity. */
 object Apps {
+    private lateinit var pm: PackageManager
+    private val extraLabels = mutableMapOf<String, String>()
     var all by mutableStateOf(emptyList<AppEntry>())
         private set
 
     fun init(context: Context) {
+        pm = context.applicationContext.packageManager
         load(context)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -226,6 +232,7 @@ object Apps {
             .map { AppEntry(it.applicationInfo.packageName, it.label.toString()) }
             .filter { it.pkg != context.packageName && !hiddenBySystem(it.pkg) }
             .distinctBy { it.pkg }
+        extraLabels.clear()
         AppIcons.clear()
         AppIcons.preload(context.applicationContext, all.map { it.pkg })
     }
@@ -242,8 +249,14 @@ object Apps {
     fun listed(): List<AppEntry> = sorted().filter { it.pkg !in UNLISTED }
 
     /** The user's name for an app if they renamed it, otherwise the app's own. */
-    fun name(pkg: String): String =
-        Store.settings.names[pkg] ?: all.firstOrNull { it.pkg == pkg }?.systemLabel ?: pkg
+    fun name(pkg: String): String {
+        if (pkg.isEmpty()) return ""
+        return Store.settings.names[pkg]
+            ?: all.firstOrNull { it.pkg == pkg }?.systemLabel
+            ?: extraLabels.getOrPut(pkg) {
+                try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+            }
+    }
 
     /** Every app by name, for pickers and switch lists. */
     fun sorted(): List<AppEntry> = all.sortedBy { name(it.pkg).lowercase() }
@@ -405,6 +418,10 @@ data class Entry(val pkg: String, val title: String, val text: String, val time:
 object Inbox {
     private const val SEP = "\u0001"
     private lateinit var prefs: SharedPreferences
+    /** Latest timestamp cleared via "Clear all", so reconnecting doesn't re-import already dismissed notifications. */
+    private var clearedAt = 0L
+    /** Per-package clear/seen timestamps for notifications cleared individually or by opening the app. */
+    private var clearedPkgAt = emptyMap<String, Long>()
     var entries by mutableStateOf(emptyList<Entry>())
         private set
 
@@ -414,6 +431,9 @@ object Inbox {
             val f = line.split(SEP)
             if (f.size != 5) null else Entry(f[0], f[1], f[2], f[3].toLongOrNull() ?: 0, f[4].toIntOrNull() ?: 0)
         }
+        clearedAt = prefs.getLong("clearedAt", 0L)
+        clearedPkgAt = prefs.getString("clearedPkgAt", "")!!.decode()
+            .mapNotNull { (k, v) -> v.toLongOrNull()?.let { k to it } }.toMap()
     }
 
     private fun set(next: List<Entry>) {
@@ -423,12 +443,33 @@ object Inbox {
         }).apply()
     }
 
+    private fun saveCleared() {
+        prefs.edit()
+            .putLong("clearedAt", clearedAt)
+            .putString("clearedPkgAt", clearedPkgAt.mapValues { it.value.toString() }.encode())
+            .apply()
+    }
+
+    fun has(pkg: String) = entries.any { it.pkg == pkg }
+
+    /** Whether a notification posted at [time] for [pkg] was already cleared or seen. */
+    fun wasCleared(pkg: String, time: Long): Boolean = time <= maxOf(clearedAt, clearedPkgAt[pkg] ?: 0L)
+
     fun add(entry: Entry) {
         if (entries.any { it.pkg == entry.pkg && it.title == entry.title && it.text == entry.text }) return
         set((listOf(entry) + entries).take(200))
     }
 
-    fun clear(pkg: String) { if (entries.any { it.pkg == pkg }) set(entries.filter { it.pkg != pkg }) }
+    fun clear(pkg: String) {
+        val maxEntry = entries.filter { it.pkg == pkg }.maxOfOrNull { it.time } ?: 0L
+        val prev = maxOf(clearedAt, clearedPkgAt[pkg] ?: 0L)
+        val cutoff = maxOf(prev, System.currentTimeMillis(), maxEntry)
+        if (cutoff > prev) {
+            clearedPkgAt = clearedPkgAt + (pkg to cutoff)
+            saveCleared()
+        }
+        if (entries.any { it.pkg == pkg }) set(entries.filter { it.pkg != pkg })
+    }
 
     /** Drops the entry for a notification that was read: its app took it down, or it was tapped or swiped away. */
     fun remove(pkg: String, title: String, text: String) {
@@ -453,10 +494,31 @@ object Inbox {
             }
         } catch (e: Exception) { return }
         prefs.edit().putLong("seenCheck", now).apply()
+        if (opened.isNotEmpty()) {
+            val updated = clearedPkgAt.toMutableMap()
+            var changed = false
+            for ((pkg, ts) in opened) {
+                if (ts > maxOf(updated[pkg] ?: 0L, clearedAt)) {
+                    updated[pkg] = ts
+                    changed = true
+                }
+            }
+            if (changed) {
+                clearedPkgAt = updated
+                saveCleared()
+            }
+        }
         val next = entries.filter { entry -> opened[entry.pkg]?.let { entry.time > it } ?: true }
         if (next.size != entries.size) set(next)
     }
-    fun clearAll() = set(emptyList())
+
+    fun clearAll() {
+        clearedAt = maxOf(clearedAt, System.currentTimeMillis(), entries.maxOfOrNull { it.time } ?: 0L)
+        clearedPkgAt = clearedPkgAt.filterValues { it > clearedAt }
+        saveCleared()
+        set(emptyList())
+        NotifListener.cancelAllShown()
+    }
 
     /** Entries the user wants to see, newest first. */
     fun shown(): List<Entry> = if (!Store.settings.inbox) emptyList() else entries.filter { it.pkg !in Store.settings.inboxOff }
@@ -490,8 +552,8 @@ object Counts {
         else null
         // The databases say what is still unread, so entries for calls and messages already seen are dropped,
         // however they were seen.
-        if (missedCalls == 0) Inbox.clear(DIAL)
-        if (unreadSms == 0) Inbox.clear(SMS)
+        if (missedCalls == 0 && Inbox.has(DIAL)) Inbox.clear(DIAL)
+        if (unreadSms == 0 && Inbox.has(SMS)) Inbox.clear(SMS)
     }
 
     private fun count(context: Context, uri: Uri, where: String): Int? = try {
@@ -616,11 +678,50 @@ object Media {
 }
 
 class NotifListener : NotificationListenerService() {
+    companion object {
+        @Volatile private var instance: NotifListener? = null
+
+        /** Dismisses all clearable alerting notifications shown in the inbox from Android's notification manager. */
+        fun cancelAllShown() {
+            val svc = instance ?: return
+            try {
+                svc.activeNotifications?.forEach { sbn ->
+                    if (sbn.isClearable && sbn.packageName !in Store.settings.inboxOff && svc.alerts(sbn)) {
+                        try { svc.cancelNotification(sbn.key) } catch (e: Exception) {}
+                    }
+                }
+            } catch (e: Exception) {}
+        }
+
+        /** Dismisses clearable alerting notifications for [pkg] from Android's notification manager. */
+        fun cancelPackage(pkg: String) {
+            val svc = instance ?: return
+            try {
+                svc.activeNotifications?.forEach { sbn ->
+                    if (sbn.packageName == pkg && sbn.isClearable && svc.alerts(sbn)) {
+                        try { svc.cancelNotification(sbn.key) } catch (e: Exception) {}
+                    }
+                }
+            } catch (e: Exception) {}
+        }
+    }
+
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { pickSession(it) }
 
     override fun onListenerConnected() {
-        // Catch up on anything that arrived while the listener wasn't running.
-        try { activeNotifications?.forEach(::record) } catch (e: Exception) {}
+        instance = this
+        KeepAliveService.sync(this)
+        Inbox.clearSeen(this)
+        // Catch up on anything that arrived while the listener wasn't running,
+        // skipping notifications already cleared or seen before reconnect.
+        try {
+            activeNotifications?.forEach { sbn ->
+                if (!Inbox.wasCleared(sbn.packageName, sbn.postTime)) {
+                    record(sbn)
+                    if (shouldSilence(sbn)) try { cancelNotification(sbn.key) } catch (e: Exception) {}
+                }
+            }
+        } catch (e: Exception) {}
         try {
             val manager = getSystemService(MediaSessionManager::class.java)
             val me = ComponentName(this, NotifListener::class.java)
@@ -632,8 +733,14 @@ class NotifListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        if (instance === this) instance = null
         try { getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessionsChanged) } catch (e: Exception) {}
         Media.attach(null)
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -691,6 +798,83 @@ class NotifListener : NotificationListenerService() {
         if (title.isBlank() && text.isBlank()) return
         val icon = n.smallIcon?.takeIf { it.type == android.graphics.drawable.Icon.TYPE_RESOURCE }?.resId ?: 0
         Inbox.add(Entry(sbn.packageName, title, text, sbn.postTime, icon))
+    }
+}
+
+/**
+ * Silent foreground service that keeps Kalmer alive while it is the default launcher.
+ *
+ * MuditaOS runs MediaTek DuraSpeed, which whitelists Kalm (`com.mudita.launcher2`) but kills other
+ * launchers five minutes after the screen turns off unless they hold a foreground service. Using an
+ * IMPORTANCE_LOW silent channel keeps the notification off the status bar (MuditaOS hides silent icons)
+ * and Kalmer's own inbox ignores notifications from itself.
+ */
+class KeepAliveService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+        ensureChannel()
+        startForeground(NOTIF_ID, buildNotification())
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!isDefaultHome(this)) {
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        running = true
+        ensureChannel()
+        startForeground(NOTIF_ID, buildNotification())
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
+    }
+
+    private fun ensureChannel() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Home screen", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Keeps Kalmer running in the background while it is your default launcher"
+                setSound(null, null)
+                setShowBadge(false)
+            },
+        )
+    }
+
+    private fun buildNotification(): Notification =
+        Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_kalmer)
+            .setContentTitle("Kalmer")
+            .setContentText("Home screen active")
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
+
+    companion object {
+        private const val CHANNEL_ID = "keep_alive"
+        private const val NOTIF_ID = 1
+        @Volatile private var running = false
+
+        /** Starts the service while Kalmer is the default launcher and stops it otherwise. */
+        fun sync(context: Context) {
+            if (isDefaultHome(context)) {
+                if (!running) {
+                    try {
+                        context.startForegroundService(Intent(context, KeepAliveService::class.java))
+                    } catch (_: Exception) {
+                        // Android 12 may block FGS starts from the background before MainActivity resumes.
+                    }
+                }
+            } else if (running) {
+                try { context.stopService(Intent(context, KeepAliveService::class.java)) } catch (_: Exception) {}
+            }
+        }
     }
 }
 

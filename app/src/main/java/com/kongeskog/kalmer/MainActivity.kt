@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
         resumed = true
         resumeCount++
         window.decorView.removeCallbacks(showClock)
+        KeepAliveService.sync(this)
         Inbox.clearSeen(this)
         Counts.refreshPhone(this)
         Weather.refresh(this)

@@ -231,6 +231,11 @@ fun InboxScreen(push: (Page) -> Unit, pop: () -> Unit) {
     val groups = Inbox.shown().groupBy { it.pkg }.toList()
     var open by remember { mutableStateOf(emptySet<String>()) }
     val time = text(20)
+    val openFromInbox: (String) -> Unit = { pkg ->
+        Inbox.clear(pkg)
+        NotifListener.cancelPackage(pkg)
+        Apps.launch(context, pkg)
+    }
     Screen("Notification Inbox", pop, action = { IconButton(onClick = { push(Page.Notifications) }, draw = Gear) }) {
         when {
             !Store.settings.inbox -> Message("No new notifications", "Enable the Notification Inbox to capture app notifications and view them here")
@@ -239,7 +244,7 @@ fun InboxScreen(push: (Page) -> Unit, pop: () -> Unit) {
                 ScrollColumn(Modifier.padding(bottom = 96.px)) {
                     for ((pkg, entries) in groups) {
                         item {
-                            Box(Modifier.fillMaxWidth().height(107.px).tap { Apps.launch(context, pkg) }) {
+                            Box(Modifier.fillMaxWidth().height(107.px).tap { openFromInbox(pkg) }) {
                                 Box(Modifier.offset(24.px, 37.px)) { NotificationIcon(pkg, entries.first().icon) }
                                 Row(Modifier.offset(79.px, 0.px).height(107.px).width(270.px), verticalAlignment = Alignment.CenterVertically) {
                                     BasicText(Apps.name(pkg), Modifier.weight(1f, fill = false), style = text(28, FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -255,7 +260,7 @@ fun InboxScreen(push: (Page) -> Unit, pop: () -> Unit) {
                             }
                         }
                         if (pkg in open) items(entries) { entry ->
-                            Box(Modifier.fillMaxWidth().height(107.px).tap { Apps.launch(context, pkg) }) {
+                            Box(Modifier.fillMaxWidth().height(107.px).tap { openFromInbox(pkg) }) {
                                 BasicText(entry.title, Modifier.offset(43.px, 20.px).width(300.px), style = text(28, FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 BasicText(entry.text, Modifier.offset(43.px, 57.px).width(400.px), style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 BasicText(ago(entry.time), Modifier.align(Alignment.TopEnd).padding(top = 20.px, end = 21.px), style = time)
