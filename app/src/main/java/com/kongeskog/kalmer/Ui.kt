@@ -208,6 +208,18 @@ private fun DrawScope.moon() {
     for ((x, y) in listOf(19.5f to 3.5f, 25f to 12f)) { line(x - 2.5f, y, x + 2.5f, y, 1.5f); line(x, y - 2.5f, x, y + 2.5f, 1.5f) }
 }
 
+/** A padlock on the weather icons' 30px box, in the same thin line: shut, or with the shackle swung free. */
+fun lockIcon(locked: Boolean): DrawScope.() -> Unit = {
+    drawRoundRect(Color.Black, Offset(6f, 14f), androidx.compose.ui.geometry.Size(18f, 13f), androidx.compose.ui.geometry.CornerRadius(2.5f), style = Stroke(2f))
+    drawPath(Path().apply {
+        if (locked) {
+            moveTo(10f, 14f); lineTo(10f, 10f); cubicTo(10f, 3.5f, 20f, 3.5f, 20f, 10f); lineTo(20f, 14f)
+        } else {
+            moveTo(10f, 14f); lineTo(10f, 8.5f); cubicTo(10f, 2f, 20f, 2f, 20f, 8.5f)
+        }
+    }, Color.Black, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
 /**
  * Picks an icon from Mudita's icon name, which is an OpenWeatherMap code such as "04n":
  * 01 clear, 02 to 04 cloud, 09 and 10 rain, 11 thunder, 13 snow, 50 mist; "n" is night.

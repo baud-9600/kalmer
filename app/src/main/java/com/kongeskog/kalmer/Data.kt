@@ -113,6 +113,8 @@ data class Settings(
     /** The quick access area at the top of the app list shows the most used apps instead of the pinned ones. */
     val quickMostUsed: Boolean = false,
     val weather: Boolean = true,
+    /** The car's battery and lock beside the weather, when Calm Car is installed and set to share them. */
+    val car: Boolean = true,
     /** [LAYOUT_LIST] or [LAYOUT_TILES]. Each layout has its own settings, so switching between them loses nothing. */
     val appsLayout: Int = LAYOUT_LIST,
     // The tiles layout. It shares hidden apps and names with the list and leaves the pins alone.
@@ -162,6 +164,7 @@ object Store {
             autoOpenApp = prefs.getBoolean("autoOpenApp", d.autoOpenApp),
             quickMostUsed = prefs.getBoolean("quickMostUsed", d.quickMostUsed),
             weather = prefs.getBoolean("weather", d.weather),
+            car = prefs.getBoolean("car", d.car),
             appsLayout = prefs.getInt("appsLayout", d.appsLayout),
             tileNames = prefs.getBoolean("tileNames", d.tileNames),
             tileSort = prefs.getInt("tileSort", d.tileSort),
@@ -193,6 +196,7 @@ object Store {
             .putBoolean("autoOpenApp", s.autoOpenApp)
             .putBoolean("quickMostUsed", s.quickMostUsed)
             .putBoolean("weather", s.weather)
+            .putBoolean("car", s.car)
             .putInt("appsLayout", s.appsLayout)
             .putBoolean("tileNames", s.tileNames)
             .putInt("tileSort", s.tileSort)
@@ -629,6 +633,43 @@ object Weather {
             }
         } catch (e: Exception) {
             // No permission or no Weather app: keep whatever was last known.
+        }
+    }
+}
+
+const val CAR_APP = "com.kongeskog.car"
+
+/**
+ * The car's battery and whether it is locked, from Calm Car, which only answers when its own setting to share
+ * them is on. What shows is that app's last reading; nothing here ever asks the car anything.
+ */
+object Car {
+    private val uri = Uri.parse("content://$CAR_APP.summary/car")
+    var battery by mutableStateOf<Int?>(null)
+        private set
+    /** Null when the car has not said. */
+    var locked by mutableStateOf<Boolean?>(null)
+        private set
+
+    fun observe(context: Context, observer: android.database.ContentObserver) = try {
+        context.contentResolver.registerContentObserver(uri, true, observer)
+    } catch (e: Exception) {
+        // Calm Car isn't installed.
+    }
+
+    fun refresh(context: Context) {
+        try {
+            val found = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) return@use false
+                fun column(name: String) = c.getColumnIndex(name).takeIf { it >= 0 && !c.isNull(it) }
+                battery = column("battery")?.let { c.getInt(it) }
+                locked = column("locked")?.let { c.getInt(it) != 0 }
+                true
+            }
+            // Sharing switched off, or nothing read yet: the line goes.
+            if (found != true) battery = null
+        } catch (e: Exception) {
+            battery = null
         }
     }
 }

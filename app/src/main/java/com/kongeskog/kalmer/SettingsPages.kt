@@ -67,6 +67,7 @@ fun SettingsPage(page: Page, resumeCount: Long, push: (Page) -> Unit, pop: () ->
         Page.HomeItems -> targets("Home Screen Items", HOME_ITEMS)
         Page.Widgets -> Screen("Home Screen Widgets", pop) {
             SwitchRow("Weather", checked = s.weather) { on -> Store.update { it.copy(weather = on) } }
+            SwitchRow("Car", "Battery and lock from Calm Car", s.car) { on -> Store.update { it.copy(car = on) } }
             SwitchRow("Music Player", "Appears when you play music", s.music) { on -> Store.update { it.copy(music = on) } }
             if (s.music) {
                 SectionHeader("Player Style")

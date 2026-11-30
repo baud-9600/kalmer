@@ -105,6 +105,9 @@ class MainActivity : ComponentActivity() {
     private val weatherObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = Weather.refresh(this@MainActivity)
     }
+    private val carObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = Car.refresh(this@MainActivity)
+    }
     private val askPhone = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         watchPhone()
         resumeCount++
@@ -115,6 +118,7 @@ class MainActivity : ComponentActivity() {
         window.setDecorFitsSystemWindows(false)
         watchPhone()
         Weather.observe(this, weatherObserver)
+        Car.observe(this, carObserver)
         setContent {
             ThemeMMD {
                 val push: (Page) -> Unit = { stack.add(it) }
@@ -169,6 +173,7 @@ class MainActivity : ComponentActivity() {
         Inbox.clearSeen(this)
         Counts.refreshPhone(this)
         Weather.refresh(this)
+        Car.refresh(this)
         OfflinePlus.read(this)
         // Set here as well as from the composition: a quick pause and resume doesn't recompose,
         // and onPause has already given the clock back.
@@ -188,6 +193,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         contentResolver.unregisterContentObserver(phoneObserver)
         contentResolver.unregisterContentObserver(weatherObserver)
+        contentResolver.unregisterContentObserver(carObserver)
         super.onDestroy()
     }
 }
@@ -323,14 +329,24 @@ private fun HomeScreen(resumed: Boolean, open: (String) -> Unit) {
             style = text(32).copy(letterSpacing = 0.24.sp),
         ) }
 
-        val temperature = Weather.temperature
-        if (s.weather && temperature != null) line(212) { place -> Row(
-            place.height(64.px).tap { open(WEATHER_APP) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText("$temperature°", style = text(32))
-            Spacer(Modifier.width(6.px))
-            Icon(30, draw = weatherIcon(Weather.icon))
+        // The weather, and beside it the car's battery and lock when Calm Car shares them. Not from Kalm.
+        // Together they end near x=250, clear of the wallpapers' art, which stays right of x=283 up here.
+        val temperature = Weather.temperature.takeIf { s.weather }
+        val battery = Car.battery.takeIf { s.car }
+        if (temperature != null || battery != null) line(212) { place -> Row(place.height(64.px), verticalAlignment = Alignment.CenterVertically) {
+            if (temperature != null) Row(Modifier.height(64.px).tap { open(WEATHER_APP) }, verticalAlignment = Alignment.CenterVertically) {
+                BasicText("$temperature°", style = text(32))
+                Spacer(Modifier.width(6.px))
+                Icon(30, draw = weatherIcon(Weather.icon))
+            }
+            if (temperature != null && battery != null) Spacer(Modifier.width(20.px))
+            if (battery != null) Row(Modifier.height(64.px).tap { open(CAR_APP) }, verticalAlignment = Alignment.CenterVertically) {
+                BasicText("$battery%", style = text(32))
+                Car.locked?.let {
+                    Spacer(Modifier.width(6.px))
+                    Icon(30, draw = lockIcon(it))
+                }
+            }
         } }
 
         if (s.music && Media.active && !Media.dismissed) {
