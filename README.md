@@ -29,6 +29,7 @@ Kalm, the launcher in MuditaOS K 2.0, is a calm, well-drawn home screen. Kalmer 
 - **A simpler app list.** Pinned or most used apps sit at the top above a fine line, with no icons and no duplicates of pinned apps.
 - **Or icon tiles instead of a list.** Customize Layout > App List View switches the apps page to pages of app icons, three across, with notification counts. Swipe sideways to turn pages. Long-press a tile and choose Reorder to arrange them by hand. The list and the tiles keep separate settings and share hidden apps and names, so switching back loses nothing.
 - **Kalm's six home styles.** Text or buttons, with the clock on the left, in the centre or on the right, each with its own cut of every wallpaper.
+- **Your car beside the weather.** With [Calm Car](https://github.com/kongeskog/calm-car) installed and set to share them, the home screen shows the car's battery level and whether it is locked. Tap it to open Calm Car. Customize Layout > Home Screen Widgets > Car turns it off.
 - **A wallpaper for Offline+.** When the Offline+ switch is on, the wallpaper can change to a night version of itself.
 
 <p>
