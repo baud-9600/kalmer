@@ -324,10 +324,14 @@ object Apps {
 
     fun launch(context: Context, pkg: String) {
         val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        } catch (_: Exception) {
+            return
+        }
         // Opening an app counts as having seen its notifications.
         Inbox.clear(pkg)
         Usage.opened(pkg)
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
 }
 
@@ -833,7 +837,8 @@ class NotifListener : NotificationListenerService() {
 
     private fun record(sbn: StatusBarNotification) {
         val n = sbn.notification
-        if (!alerts(sbn)) return
+        // DuraSpeed posts periodic restriction notices whose activity is not exported; still silence them, just don't clutter the inbox.
+        if (!alerts(sbn) || sbn.packageName == "com.mediatek.duraspeed") return
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         if (title.isBlank() && text.isBlank()) return
