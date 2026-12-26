@@ -3,6 +3,7 @@
 
 # Kalmer
 
+[![Open Weights Endorsed](https://kongeskog.github.io/boycott-claude/badges/open-weights-endorsed.svg)](https://kongeskog.github.io/boycott-claude/) [![Built Without Claude](https://kongeskog.github.io/boycott-claude/badges/no-claude.svg)](https://kongeskog.github.io/boycott-claude/)
 A home screen launcher for the [Mudita Kompakt](https://mudita.com/) that looks and works like Mudita's own Kalm launcher, with more of it configurable.
 
 Kalmer is an independent project. It is not made by, affiliated with or endorsed by Mudita.
