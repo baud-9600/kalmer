@@ -125,4 +125,4 @@ Needs JDK 17 and the Android SDK (platform 35, build-tools 34). Without a `keyst
 
 ## Licence
 
-Kalmer's own code and drawings are under the [Apache License 2.0](LICENSE). That does not cover the two things listed above that belong to others: the wallpapers, which remain Mudita's, and the Lato fonts, which are under the SIL Open Font License.
+Kalmer's own code and drawings are under the [MIT License](LICENSE). That does not cover the two things listed above that belong to others: the wallpapers, which remain Mudita's, and the Lato fonts, which are under the SIL Open Font License.
