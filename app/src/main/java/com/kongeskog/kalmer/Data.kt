@@ -311,8 +311,8 @@ object Apps {
     @Composable
     fun homeLabel(target: String): String = when (target) {
         OPEN_APPS -> stringResource(R.string.k_apps)
-        OPEN_INBOX -> "Inbox"
-        OPEN_SETTINGS -> "Settings"
+        OPEN_INBOX -> stringResource(R.string.k_inbox)
+        OPEN_SETTINGS -> stringResource(R.string.k_settings)
         DIAL -> Store.settings.names[DIAL] ?: stringResource(R.string.k_phone)
         SMS -> Store.settings.names[SMS] ?: "SMS"
         else -> name(target)
@@ -895,8 +895,8 @@ class KeepAliveService : Service() {
     private fun ensureChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Home screen", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Keeps Kalmer running in the background while it is your default launcher"
+            NotificationChannel(CHANNEL_ID, getString(R.string.k_home_screen), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(R.string.k_keeps_kalmer_running_in_the_background_while_it_is_your_default_launcher)
                 setSound(null, null)
                 setShowBadge(false)
             },
@@ -907,7 +907,7 @@ class KeepAliveService : Service() {
         Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kalmer)
             .setContentTitle("Kalmer")
-            .setContentText("Home screen active")
+            .setContentText(getString(R.string.k_home_screen_active))
             .setOngoing(true)
             .setShowWhen(false)
             .build()

@@ -103,4 +103,9 @@
     <string name="k_your_device_will_learn_up_to_5_most_used_apps_and_li">Bis zu 5 meistgenutzte Apps erscheinen hier</string>
     <string name="k_car">Auto</string>
     <string name="k_battery_and_lock_from_calm_car">Akku und Schloss von Calm Car</string>
+    <string name="k_inbox">Posteingang</string>
+    <string name="k_settings">Einstellungen</string>
+    <string name="k_home_screen">Startbildschirm</string>
+    <string name="k_keeps_kalmer_running_in_the_background_while_it_is_your_default_launcher">Hält Kalmer im Hintergrund aktiv, solange es dein Standard-Launcher ist</string>
+    <string name="k_home_screen_active">Startbildschirm aktiv</string>
 </resources>
